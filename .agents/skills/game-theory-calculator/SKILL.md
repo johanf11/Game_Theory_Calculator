@@ -1,17 +1,18 @@
 ---
 name: game-theory-calculator
-description: Conventions, commands, and PRD architecture for the Interactive Game Theory Calculator (React + TypeScript + Vite + Tailwind CSS + Vitest).
+description: Conventions, commands, and PRD v2 architecture for the AI Strategic Negotiation & Game Theory Copilot (React + TypeScript + Vite + Tailwind CSS + Zustand + Vitest).
 ---
 
-# Interactive Game Theory Calculator — Project Guide
+# AI Strategic Negotiation & Game Theory Copilot — Project Guide
 
 ## Tech Stack
 
 - **Framework**: React 19 + TypeScript (Vite 8)
-- **Styling**: Tailwind CSS v4 (`@tailwindcss/vite`) — target WCAG 2.1 AA contrast and full keyboard navigation
-- **State Management**: React Context/`useReducer` (or Zustand if added)
-- **Testing**: Vitest (`npm test`)
-- **Linting**: Oxlint (`npm run lint`)
+- **Styling**: Tailwind CSS v4 (`@tailwindcss/vite`, class-based dark/light theme via `@custom-variant dark`) — target WCAG 2.1 AA contrast and full keyboard navigation
+- **State Management**: Zustand (`src/state/useWarRoomStore.ts`)
+- **Solver Engine**: Pure TypeScript deterministic solver (`src/solver/`)
+- **AI Layer**: Plug-and-play LLM service (`src/services/aiStrategist.ts`) with zero-key mock fallback + live OpenAI/Anthropic/Gemini support
+- **Testing & Linting**: Vitest (`npm test`) and Oxlint (`npm run lint`)
 
 ## Verification Commands
 
@@ -25,28 +26,23 @@ npm run build       # tsc -b && vite build
 npm run dev         # Vite dev server on http://localhost:5173
 ```
 
-## Planned Architecture (PRD)
+## Architecture (PRD v2)
 
 ```text
 src/
-  types/game.ts                  # Player, Strategy, PayoffCell, MatrixGame, SolverResult
-  solver/
-    psne.ts                      # Pure Strategy Nash Equilibrium & best-response flags
-    dominance.ts                 # Strict & weak dominance + iterated elimination steps
-    msne.ts                      # 2x2 Mixed Strategy Nash Equilibrium & expected utility
-    pareto.ts                    # Pareto efficiency analysis
-    index.ts                     # Unified solveGame(game) entrypoint
-    __tests__/solver.test.ts     # Classic game suites (Prisoner's Dilemma, Matching Pennies, Battle of the Sexes)
-  components/
-    MatrixEditor.tsx             # Dynamic n x m payoff matrix editor (default 2x2, up to 5x5)
-    PresetSelector.tsx           # Quick-load classic games
-    SolutionPanel.tsx            # Step-by-step breakdown panel
-    ExportMenu.tsx               # Export to JSON, CSV, or Markdown
-  utils/export.ts                # Serializers for JSON, CSV, and Markdown
+  types/strategy.ts            # Core GameModel, VetoPlayer, Incentive, PayoffRange, Lever, SolverResult types
+  types/learning.ts            # YaleGameDrill, LearningCategory, FactorId, DrillAttempt types
+  solver/                      # psne.ts, dominance.ts, msne.ts, pareto.ts, robustness.ts, index.ts
+  services/                    # mockScenarios.ts (Vendor Lock-In, M&A, Ceasefire + classics), aiStrategist.ts
+  data/                        # yaleGameLibrary.ts (24 Yale ECON 159 drills across 7 categories)
+  state/                       # useWarRoomStore.ts (Zustand) + gameReducer.ts helpers
+  components/                  # IntakeInterrogator, WarRoomDashboard, MatrixEditor, LeveragePlaybook, RedTeamPanel, GuidedLearningArena, TemplateDrawer, AiSettingsModal
+  App.tsx                      # Executive war-room shell, stage nav, dark/light theme toggle
 ```
 
 ## Acceptance Criteria
 
-- Instant recalculation (`< 50ms`) for matrices up to `5x5`.
-- Unit tests cover Prisoner's Dilemma (dominant strategies, unique PSNE, Pareto-inferior outcome), Matching Pennies (0 PSNE, 50/50 MSNE, expected payoff 0), and Battle of the Sexes (both PSNEs + MSNE).
+- Works end-to-end out of the box in Mock AI mode without an API key, with a clear UI toggle for live LLM API keys.
+- Instant deterministic recalculation (`< 50ms` for 5×5 matrices) on payoff edits and sensitivity slider drags.
+- Unit tests cover Prisoner's Dilemma, Matching Pennies, Battle of the Sexes, Chicken/Brinkmanship, Pascal's Wager, minimax downside protection, slider tipping points, mock AI intake, and Red-Team simulation.
 - Zero TypeScript or Oxlint errors before committing.
