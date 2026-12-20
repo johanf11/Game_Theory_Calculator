@@ -239,3 +239,13 @@ export interface AiConfig {
   apiKey: string
   modelName: string
 }
+
+export interface SavedScenarioRecord {
+  id: string
+  name: string
+  savedAt: string
+  updatedAt: string
+  model: GameModel
+  sliderOverrides: Record<string, number>
+  redTeamHistory: RedTeamMessage[]
+}

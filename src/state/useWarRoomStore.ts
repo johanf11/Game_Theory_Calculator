@@ -19,6 +19,7 @@ import type {
   InterviewQuestion,
   PlayerId,
   RedTeamMessage,
+  SavedScenarioRecord,
   SolverResult,
 } from '../types/strategy.ts'
 import { MAX_STRATEGIES, MIN_STRATEGIES } from './gameReducer.ts'
@@ -27,6 +28,7 @@ export type ActiveView = 'intake' | 'war-room' | 'learning'
 export type ThemeMode = 'dark' | 'light'
 
 const LEARNING_STORAGE_KEY = 'gtc-learning-attempts-v1'
+const SAVED_SCENARIOS_STORAGE_KEY = 'gtc-saved-scenarios-v1'
 
 function loadPersistedAttempts(): Record<string, DrillAttempt> {
   try {
@@ -47,6 +49,36 @@ function savePersistedAttempts(attempts: Record<string, DrillAttempt>): void {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return
     window.localStorage.setItem(LEARNING_STORAGE_KEY, JSON.stringify(attempts))
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
+function loadPersistedScenarios(): SavedScenarioRecord[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return []
+    const raw = window.localStorage.getItem(SAVED_SCENARIOS_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (item): item is SavedScenarioRecord =>
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as SavedScenarioRecord).id === 'string' &&
+        typeof (item as SavedScenarioRecord).name === 'string' &&
+        typeof (item as SavedScenarioRecord).model === 'object' &&
+        (item as SavedScenarioRecord).model !== null,
+    )
+  } catch {
+    return []
+  }
+}
+
+function savePersistedScenarios(records: SavedScenarioRecord[]): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return
+    window.localStorage.setItem(SAVED_SCENARIOS_STORAGE_KEY, JSON.stringify(records))
   } catch {
     // Ignore storage quota or private-mode errors
   }
@@ -99,6 +131,10 @@ export interface WarRoomState {
   // Stage 5: Guided Learning Arena (Yale ECON 159)
   learningAttempts: Record<string, DrillAttempt>
 
+  // Custom War-Room Persistence (Saved Scenarios)
+  savedScenarios: SavedScenarioRecord[]
+  activeSavedScenarioId: string | null
+
   // Drawers & AI settings
   isTemplateDrawerOpen: boolean
   isAiSettingsOpen: boolean
@@ -114,8 +150,14 @@ export interface WarRoomState {
   resetInterview: () => void
 
   loadScenario: (scenarioId: string) => void
-  loadCustomModel: (model: GameModel) => void
+  loadCustomModel: (model: GameModel, overrides?: Record<string, number>) => void
   resetCurrentScenario: () => void
+
+  saveCurrentScenario: (name?: string, asNew?: boolean) => SavedScenarioRecord
+  loadSavedScenario: (savedId: string) => void
+  renameSavedScenario: (savedId: string, name: string) => void
+  duplicateSavedScenario: (savedId: string) => SavedScenarioRecord | null
+  deleteSavedScenario: (savedId: string) => void
 
   setPlayerName: (player: PlayerId, name: string) => void
   setStrategyLabel: (player: PlayerId, index: number, label: string) => void
@@ -165,6 +207,9 @@ export const useWarRoomStore = create<WarRoomState>((set, get) => ({
   isRedTeaming: false,
 
   learningAttempts: loadPersistedAttempts(),
+
+  savedScenarios: loadPersistedScenarios(),
+  activeSavedScenarioId: null,
 
   isTemplateDrawerOpen: false,
   isAiSettingsOpen: false,
@@ -231,6 +276,7 @@ export const useWarRoomStore = create<WarRoomState>((set, get) => ({
         effectiveModel: derived.effectiveModel,
         solverResult: derived.solverResult,
         redTeamHistory: [],
+        activeSavedScenarioId: null,
         activeView: 'war-room',
         isGeneratingModel: false,
         syncVersion: state.syncVersion + 1,
@@ -263,6 +309,7 @@ export const useWarRoomStore = create<WarRoomState>((set, get) => ({
       effectiveModel: derived.effectiveModel,
       solverResult: derived.solverResult,
       redTeamHistory: [],
+      activeSavedScenarioId: null,
       activeView: 'war-room',
       isTemplateDrawerOpen: false,
       aiError: null,
@@ -270,9 +317,10 @@ export const useWarRoomStore = create<WarRoomState>((set, get) => ({
     }))
   },
 
-  loadCustomModel: (customModel) => {
+  loadCustomModel: (customModel, overrides) => {
     const cloned = cloneGameModel(customModel)
-    const sliderOverrides = buildDefaultOverrides(cloned)
+    const defaults = buildDefaultOverrides(cloned)
+    const sliderOverrides = overrides ? { ...defaults, ...overrides } : defaults
     const derived = computeDerived(cloned, sliderOverrides)
     set((state) => ({
       model: cloned,
@@ -280,13 +328,32 @@ export const useWarRoomStore = create<WarRoomState>((set, get) => ({
       effectiveModel: derived.effectiveModel,
       solverResult: derived.solverResult,
       redTeamHistory: [],
+      activeSavedScenarioId: null,
       activeView: 'war-room',
       syncVersion: state.syncVersion + 1,
     }))
   },
 
   resetCurrentScenario: () => {
-    const { model } = get()
+    const { model, activeSavedScenarioId, savedScenarios } = get()
+    if (activeSavedScenarioId) {
+      const saved = savedScenarios.find((s) => s.id === activeSavedScenarioId)
+      if (saved) {
+        const cloned = cloneGameModel(saved.model)
+        const defaults = buildDefaultOverrides(cloned)
+        const sliderOverrides = { ...defaults, ...saved.sliderOverrides }
+        const derived = computeDerived(cloned, sliderOverrides)
+        set((state) => ({
+          model: cloned,
+          sliderOverrides,
+          effectiveModel: derived.effectiveModel,
+          solverResult: derived.solverResult,
+          redTeamHistory: saved.redTeamHistory.map((m) => ({ ...m })),
+          syncVersion: state.syncVersion + 1,
+        }))
+        return
+      }
+    }
     const base = getScenarioById(model.id) ?? createDefaultGameModel()
     const cloned = cloneGameModel(base)
     const sliderOverrides = buildDefaultOverrides(cloned)
@@ -297,9 +364,168 @@ export const useWarRoomStore = create<WarRoomState>((set, get) => ({
       effectiveModel: derived.effectiveModel,
       solverResult: derived.solverResult,
       redTeamHistory: [],
+      activeSavedScenarioId: null,
       syncVersion: state.syncVersion + 1,
     }))
   },
+
+  saveCurrentScenario: (name, asNew = false) => {
+    const { model, sliderOverrides, redTeamHistory, savedScenarios, activeSavedScenarioId } = get()
+    const now = new Date().toISOString()
+    const existing = !asNew && activeSavedScenarioId
+      ? savedScenarios.find((s) => s.id === activeSavedScenarioId)
+      : undefined
+    const resolvedName = (name?.trim() || existing?.name || model.title || 'Untitled Negotiation').trim()
+
+    const snapshotModel = cloneGameModel(model)
+    snapshotModel.title = resolvedName
+    const snapshotOverrides = { ...sliderOverrides }
+    const snapshotHistory = redTeamHistory.map((m) => ({
+      ...m,
+      exposedWeaknesses: m.exposedWeaknesses ? [...m.exposedWeaknesses] : undefined,
+    }))
+
+    if (existing) {
+      const updatedRecord: SavedScenarioRecord = {
+        ...existing,
+        name: resolvedName,
+        updatedAt: now,
+        model: snapshotModel,
+        sliderOverrides: snapshotOverrides,
+        redTeamHistory: snapshotHistory,
+      }
+      const nextSaved = [
+        updatedRecord,
+        ...savedScenarios.filter((s) => s.id !== existing.id),
+      ]
+      savePersistedScenarios(nextSaved)
+      const derived = computeDerived(snapshotModel, snapshotOverrides)
+      set({
+        model: snapshotModel,
+        effectiveModel: derived.effectiveModel,
+        solverResult: derived.solverResult,
+        savedScenarios: nextSaved,
+        activeSavedScenarioId: existing.id,
+      })
+      return updatedRecord
+    }
+
+    const id = `saved-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    snapshotModel.id = id
+    const newRecord: SavedScenarioRecord = {
+      id,
+      name: resolvedName,
+      savedAt: now,
+      updatedAt: now,
+      model: snapshotModel,
+      sliderOverrides: snapshotOverrides,
+      redTeamHistory: snapshotHistory,
+    }
+    const nextSaved = [newRecord, ...savedScenarios]
+    savePersistedScenarios(nextSaved)
+    const derived = computeDerived(snapshotModel, snapshotOverrides)
+    set({
+      model: snapshotModel,
+      effectiveModel: derived.effectiveModel,
+      solverResult: derived.solverResult,
+      savedScenarios: nextSaved,
+      activeSavedScenarioId: id,
+    })
+    return newRecord
+  },
+
+  loadSavedScenario: (savedId) => {
+    const found = get().savedScenarios.find((s) => s.id === savedId)
+    if (!found) return
+    const cloned = cloneGameModel(found.model)
+    const defaults = buildDefaultOverrides(cloned)
+    const sliderOverrides = { ...defaults, ...found.sliderOverrides }
+    const derived = computeDerived(cloned, sliderOverrides)
+    set((state) => ({
+      model: cloned,
+      sliderOverrides,
+      effectiveModel: derived.effectiveModel,
+      solverResult: derived.solverResult,
+      redTeamHistory: found.redTeamHistory.map((m) => ({
+        ...m,
+        exposedWeaknesses: m.exposedWeaknesses ? [...m.exposedWeaknesses] : undefined,
+      })),
+      activeSavedScenarioId: found.id,
+      activeView: 'war-room',
+      isTemplateDrawerOpen: false,
+      aiError: null,
+      syncVersion: state.syncVersion + 1,
+    }))
+  },
+
+  renameSavedScenario: (savedId, name) => {
+    const trimmed = name.trim()
+    if (!trimmed) return
+    const now = new Date().toISOString()
+    set((state) => {
+      const nextSaved = state.savedScenarios.map((item) =>
+        item.id !== savedId
+          ? item
+          : {
+              ...item,
+              name: trimmed,
+              updatedAt: now,
+              model: { ...item.model, title: trimmed },
+            },
+      )
+      savePersistedScenarios(nextSaved)
+      if (state.activeSavedScenarioId === savedId) {
+        const nextModel = { ...state.model, title: trimmed }
+        const derived = computeDerived(nextModel, state.sliderOverrides)
+        return {
+          savedScenarios: nextSaved,
+          model: nextModel,
+          effectiveModel: derived.effectiveModel,
+          solverResult: derived.solverResult,
+        }
+      }
+      return { savedScenarios: nextSaved }
+    })
+  },
+
+  duplicateSavedScenario: (savedId) => {
+    const { savedScenarios } = get()
+    const source = savedScenarios.find((s) => s.id === savedId)
+    if (!source) return null
+    const now = new Date().toISOString()
+    const newId = `saved-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    const copyName = `${source.name} (Copy)`
+    const clonedModel = cloneGameModel(source.model)
+    clonedModel.id = newId
+    clonedModel.title = copyName
+    const copyRecord: SavedScenarioRecord = {
+      id: newId,
+      name: copyName,
+      savedAt: now,
+      updatedAt: now,
+      model: clonedModel,
+      sliderOverrides: { ...source.sliderOverrides },
+      redTeamHistory: source.redTeamHistory.map((m) => ({
+        ...m,
+        exposedWeaknesses: m.exposedWeaknesses ? [...m.exposedWeaknesses] : undefined,
+      })),
+    }
+    const nextSaved = [copyRecord, ...savedScenarios]
+    savePersistedScenarios(nextSaved)
+    set({ savedScenarios: nextSaved })
+    return copyRecord
+  },
+
+  deleteSavedScenario: (savedId) =>
+    set((state) => {
+      const nextSaved = state.savedScenarios.filter((s) => s.id !== savedId)
+      savePersistedScenarios(nextSaved)
+      return {
+        savedScenarios: nextSaved,
+        activeSavedScenarioId:
+          state.activeSavedScenarioId === savedId ? null : state.activeSavedScenarioId,
+      }
+    }),
 
   setPlayerName: (player, name) =>
     set((state) => {

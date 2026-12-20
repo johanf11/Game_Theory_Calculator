@@ -104,4 +104,52 @@ describe('useWarRoomStore', () => {
     useWarRoomStore.getState().resetLearningProgress()
     expect(Object.keys(useWarRoomStore.getState().learningAttempts)).toHaveLength(0)
   })
+
+  it('saves, updates, reloads (with sliders and Red-Team history), renames, duplicates, and deletes custom scenarios', async () => {
+    // Clean any pre-existing saved scenarios
+    for (const item of [...useWarRoomStore.getState().savedScenarios]) {
+      useWarRoomStore.getState().deleteSavedScenario(item.id)
+    }
+
+    useWarRoomStore.getState().loadScenario('vendor-lock-in')
+    const firstSlider = useWarRoomStore.getState().model.sliders[0]
+    useWarRoomStore.getState().setPayoff(0, 0, 'row', 77)
+    useWarRoomStore.getState().setSliderValue(firstSlider.id, firstSlider.max)
+    await useWarRoomStore.getState().submitRedTeamProposal('Propose phased escrow milestones.')
+
+    const saved = useWarRoomStore.getState().saveCurrentScenario('Q4 Sole-Source Deal')
+    expect(saved.name).toBe('Q4 Sole-Source Deal')
+    expect(useWarRoomStore.getState().activeSavedScenarioId).toBe(saved.id)
+    expect(useWarRoomStore.getState().savedScenarios).toHaveLength(1)
+
+    // Switch away to a different built-in scenario, then reload the saved one
+    useWarRoomStore.getState().loadScenario('prisoners-dilemma')
+    expect(useWarRoomStore.getState().activeSavedScenarioId).toBeNull()
+
+    useWarRoomStore.getState().loadSavedScenario(saved.id)
+    const reloaded = useWarRoomStore.getState()
+    expect(reloaded.activeSavedScenarioId).toBe(saved.id)
+    expect(reloaded.model.payoffs[0][0].rowPayoff).toBe(77)
+    expect(reloaded.sliderOverrides[firstSlider.id]).toBe(firstSlider.max)
+    expect(reloaded.redTeamHistory).toHaveLength(2)
+
+    // Rename active saved scenario
+    reloaded.renameSavedScenario(saved.id, 'Q4 Sole-Source Deal — Final')
+    expect(useWarRoomStore.getState().model.title).toBe('Q4 Sole-Source Deal — Final')
+    expect(useWarRoomStore.getState().savedScenarios[0]?.name).toBe('Q4 Sole-Source Deal — Final')
+
+    // Duplicate saved scenario
+    const copy = useWarRoomStore.getState().duplicateSavedScenario(saved.id)
+    expect(copy).not.toBeNull()
+    expect(copy?.name).toBe('Q4 Sole-Source Deal — Final (Copy)')
+    expect(useWarRoomStore.getState().savedScenarios).toHaveLength(2)
+
+    // Delete both
+    useWarRoomStore.getState().deleteSavedScenario(saved.id)
+    expect(useWarRoomStore.getState().activeSavedScenarioId).toBeNull()
+    if (copy) {
+      useWarRoomStore.getState().deleteSavedScenario(copy.id)
+    }
+    expect(useWarRoomStore.getState().savedScenarios).toHaveLength(0)
+  })
 })

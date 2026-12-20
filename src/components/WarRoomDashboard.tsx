@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useWarRoomStore } from '../state/useWarRoomStore.ts'
+import { ExportMenu } from './ExportMenu.tsx'
 import { LeveragePlaybook } from './LeveragePlaybook.tsx'
 import { MatrixEditor } from './MatrixEditor.tsx'
 import { RedTeamPanel } from './RedTeamPanel.tsx'
+import { SaveScenarioButton } from './SaveScenarioButton.tsx'
 
 type RightPanelTab = 'playbook' | 'red-team'
 
@@ -150,6 +152,8 @@ export function WarRoomDashboard() {
             >
               Switch Scenario / Templates
             </button>
+            <SaveScenarioButton />
+            <ExportMenu />
             <button
               type="button"
               onClick={resetCurrentScenario}

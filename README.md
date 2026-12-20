@@ -51,7 +51,11 @@ src/
     LeveragePlaybook.tsx            # Mechanism-design detector, downside protection & "How to Change the Game" cards
     RedTeamPanel.tsx                # Adversarial counterpart pushback simulator
     GuidedLearningArena.tsx         # Stage 5: Yale ECON 159 rapid practice runner, factor analysis & War Room transfer
-    TemplateDrawer.tsx              # Collapsible drawer for executive scenarios & classic sandbox templates
+    SaveScenarioButton.tsx          # Save & snapshot custom War Room deals to localStorage
+    ExportMenu.tsx                  # Export Markdown executive brief, CSV matrix, JSON state, shareable URL & JSON import
+    TemplateDrawer.tsx              # Collapsible drawer for saved deals, executive scenarios & classic templates
     AiSettingsModal.tsx             # Mock Copilot / Live LLM (OpenAI, Anthropic, Gemini) configuration modal
+  utils/
+    export.ts                       # Markdown brief, RFC 4180 CSV, JSON export/import validation & URL hash codec
   App.tsx                           # Executive shell, stage nav, and dark/light theme toggle
 ```

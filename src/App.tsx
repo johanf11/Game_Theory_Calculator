@@ -6,6 +6,7 @@ import { TemplateDrawer } from './components/TemplateDrawer.tsx'
 import { WarRoomDashboard } from './components/WarRoomDashboard.tsx'
 import { YALE_GAME_LIBRARY } from './data/yaleGameLibrary.ts'
 import { useWarRoomStore } from './state/useWarRoomStore.ts'
+import { decodeShareableHash } from './utils/export.ts'
 
 export function App() {
   const activeView = useWarRoomStore((s) => s.activeView)
@@ -15,12 +16,21 @@ export function App() {
   const model = useWarRoomStore((s) => s.model)
   const aiConfig = useWarRoomStore((s) => s.aiConfig)
   const learningAttempts = useWarRoomStore((s) => s.learningAttempts)
+  const savedScenariosCount = useWarRoomStore((s) => s.savedScenarios.length)
+  const loadCustomModel = useWarRoomStore((s) => s.loadCustomModel)
   const setTemplateDrawerOpen = useWarRoomStore((s) => s.setTemplateDrawerOpen)
   const setAiSettingsOpen = useWarRoomStore((s) => s.setAiSettingsOpen)
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
   }, [theme])
+
+  useEffect(() => {
+    const shared = decodeShareableHash(window.location.hash)
+    if (shared) {
+      loadCustomModel(shared.model, shared.sliderOverrides)
+    }
+  }, [loadCustomModel])
 
   const isLiveAi = aiConfig.mode === 'live' && aiConfig.apiKey.trim().length > 0
   const completedDrills = Object.keys(learningAttempts).length
@@ -104,9 +114,14 @@ export function App() {
             <button
               type="button"
               onClick={() => setTemplateDrawerOpen(true)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
-              Scenarios &amp; Templates
+              <span>Scenarios &amp; Templates</span>
+              {savedScenariosCount > 0 && (
+                <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200">
+                  {savedScenariosCount}
+                </span>
+              )}
             </button>
 
             <button
