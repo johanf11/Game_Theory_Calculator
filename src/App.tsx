@@ -19,7 +19,6 @@ const GuidedLearningArena = lazy(() =>
 )
 
 interface StageErrorBoundaryProps {
-  resetKey: string
   children: ReactNode
 }
 
@@ -40,12 +39,6 @@ class StageErrorBoundary extends Component<StageErrorBoundaryProps, StageErrorBo
 
   componentDidCatch(_error: Error, _info: ErrorInfo) {
     // Error captured cleanly by state boundary
-  }
-
-  componentDidUpdate(prevProps: StageErrorBoundaryProps) {
-    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
-      this.setState({ hasError: false, errorMessage: '' })
-    }
   }
 
   render() {
@@ -239,7 +232,7 @@ export function App() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <StageErrorBoundary resetKey={activeView}>
+        <StageErrorBoundary key={activeView}>
           {activeView === 'intake' && <IntakeInterrogator />}
           {activeView === 'war-room' && (
             <Suspense fallback={<StageFallback label="Loading Executive War Room…" />}>
