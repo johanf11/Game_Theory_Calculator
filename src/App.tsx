@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from 'react'
+import { Component, Suspense, lazy, useEffect, type ErrorInfo, type ReactNode } from 'react'
 import { AiSettingsModal } from './components/AiSettingsModal.tsx'
 import { IntakeInterrogator } from './components/IntakeInterrogator.tsx'
 import { TemplateDrawer } from './components/TemplateDrawer.tsx'
@@ -17,6 +17,69 @@ const GuidedLearningArena = lazy(() =>
     default: m.GuidedLearningArena,
   })),
 )
+
+interface StageErrorBoundaryProps {
+  resetKey: string
+  children: ReactNode
+}
+
+interface StageErrorBoundaryState {
+  hasError: boolean
+  errorMessage: string
+}
+
+class StageErrorBoundary extends Component<StageErrorBoundaryProps, StageErrorBoundaryState> {
+  state: StageErrorBoundaryState = { hasError: false, errorMessage: '' }
+
+  static getDerivedStateFromError(error: Error): StageErrorBoundaryState {
+    return {
+      hasError: true,
+      errorMessage: error.message || 'An unexpected error occurred while loading this view.',
+    }
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    // Error captured cleanly by state boundary
+  }
+
+  componentDidUpdate(prevProps: StageErrorBoundaryProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, errorMessage: '' })
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-300 bg-rose-50 p-6 text-sm text-rose-950 shadow-xs dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-100"
+        >
+          <h2 className="text-base font-semibold">Unable to load this workspace view</h2>
+          <p className="mt-1 text-xs leading-relaxed opacity-90">{this.state.errorMessage}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false, errorMessage: '' })}
+              className="rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 dark:bg-rose-500 dark:text-slate-950 dark:hover:bg-rose-400"
+            >
+              Retry View
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-900 hover:bg-rose-100 dark:border-rose-700 dark:bg-slate-900 dark:text-rose-200 dark:hover:bg-slate-800"
+            >
+              Reload App
+            </button>
+          </div>
+        </div>
+      )
+    }
+
+    return this.props.children
+  }
+}
 
 function StageFallback({ label }: { label: string }) {
   return (
@@ -86,25 +149,26 @@ export function App() {
 
           <nav
             aria-label="Primary stages"
-            className="flex max-w-full items-center overflow-x-auto rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-800 dark:bg-slate-900"
+            className="grid w-full grid-cols-3 rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 sm:flex sm:w-auto sm:items-center dark:border-slate-800 dark:bg-slate-900"
           >
             <button
               type="button"
               onClick={() => setActiveView('intake')}
               aria-current={activeView === 'intake' ? 'page' : undefined}
-              className={`shrink-0 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:text-sm ${
+              className={`rounded-md px-2 py-1.5 text-center text-xs font-medium whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:px-3 sm:text-sm ${
                 activeView === 'intake'
                   ? 'bg-white text-slate-950 shadow-xs dark:bg-slate-800 dark:text-white'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
               }`}
             >
-              1. AI Interrogator
+              <span className="sm:hidden">1. Intake</span>
+              <span className="hidden sm:inline">1. AI Interrogator</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveView('war-room')}
               aria-current={activeView === 'war-room' ? 'page' : undefined}
-              className={`flex shrink-0 items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:text-sm ${
+              className={`flex items-center justify-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:px-3 sm:text-sm ${
                 activeView === 'war-room'
                   ? 'bg-white text-slate-950 shadow-xs dark:bg-slate-800 dark:text-white'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -119,14 +183,15 @@ export function App() {
               type="button"
               onClick={() => setActiveView('learning')}
               aria-current={activeView === 'learning' ? 'page' : undefined}
-              className={`flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:text-sm ${
+              className={`flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:gap-1.5 sm:px-3 sm:text-sm ${
                 activeView === 'learning'
                   ? 'bg-white text-slate-950 shadow-xs dark:bg-slate-800 dark:text-white'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
               }`}
             >
-              <span>3. Learning Arena</span>
-              <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+              <span className="sm:hidden">3. Arena</span>
+              <span className="hidden sm:inline">3. Learning Arena</span>
+              <span className="rounded bg-emerald-100 px-1 py-0.5 text-[10px] font-semibold text-emerald-800 sm:px-1.5 sm:text-[11px] dark:bg-emerald-500/20 dark:text-emerald-300">
                 {completedDrills}/{YALE_DRILL_COUNT}
               </span>
             </button>
@@ -174,19 +239,21 @@ export function App() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        {activeView === 'intake' && <IntakeInterrogator />}
-        {activeView === 'war-room' && (
-          <Suspense fallback={<StageFallback label="Loading Executive War Room…" />}>
-            <WarRoomDashboard />
-          </Suspense>
-        )}
-        {activeView === 'learning' && (
-          <Suspense
-            fallback={<StageFallback label="Loading Yale ECON 159 Guided Learning Arena…" />}
-          >
-            <GuidedLearningArena />
-          </Suspense>
-        )}
+        <StageErrorBoundary resetKey={activeView}>
+          {activeView === 'intake' && <IntakeInterrogator />}
+          {activeView === 'war-room' && (
+            <Suspense fallback={<StageFallback label="Loading Executive War Room…" />}>
+              <WarRoomDashboard />
+            </Suspense>
+          )}
+          {activeView === 'learning' && (
+            <Suspense
+              fallback={<StageFallback label="Loading Yale ECON 159 Guided Learning Arena…" />}
+            >
+              <GuidedLearningArena />
+            </Suspense>
+          )}
+        </StageErrorBoundary>
       </main>
 
       <TemplateDrawer />
