@@ -295,12 +295,12 @@ export function GameTreeView() {
         >
           {/* Column Stage Headers */}
           <text
-            x={X_ROOT}
+            x={12}
             y={18}
-            textAnchor="middle"
+            textAnchor="start"
             className="fill-slate-500 text-[10px] font-bold uppercase tracking-wider dark:fill-slate-400"
           >
-            Stage 1 · {truncateLabel(result.firstMoverName, 18)}
+            Stage 1 · {truncateLabel(result.firstMoverName, 20)}
           </text>
           <text
             x={X_SUBGAME}

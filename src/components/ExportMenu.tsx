@@ -197,7 +197,7 @@ export function ExportMenu() {
         <div
           role="menu"
           aria-label="Export and sharing options"
-          className="absolute right-0 top-full z-40 mt-1.5 w-64 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+          className="fixed inset-x-4 bottom-4 z-50 max-h-[80vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:bottom-auto sm:top-full sm:mt-1.5 sm:max-h-none sm:w-64 sm:shadow-lg dark:border-slate-700 dark:bg-slate-900"
         >
           <div className="px-2.5 py-1 text-[10px] font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">
             Executive Memo (Markdown)
