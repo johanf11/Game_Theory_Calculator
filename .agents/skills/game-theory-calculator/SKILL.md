@@ -32,11 +32,12 @@ npm run dev         # Vite dev server on http://localhost:5173
 src/
   types/strategy.ts            # Core GameModel, VetoPlayer, Incentive, PayoffRange, Lever, SolverResult types
   types/learning.ts            # YaleGameDrill, LearningCategory, FactorId, DrillAttempt types
-  solver/                      # psne.ts, dominance.ts, msne.ts, pareto.ts, robustness.ts, index.ts
+  solver/                      # psne.ts, dominance.ts, msne.ts, pareto.ts, robustness.ts, extensiveForm.ts, index.ts
   services/                    # mockScenarios.ts (Vendor Lock-In, M&A, Ceasefire + classics), aiStrategist.ts
   data/                        # yaleGameLibrary.ts (24 Yale ECON 159 drills across 7 categories)
-  state/                       # useWarRoomStore.ts (Zustand) + gameReducer.ts helpers
-  components/                  # IntakeInterrogator, WarRoomDashboard, MatrixEditor, LeveragePlaybook, RedTeamPanel, GuidedLearningArena, TemplateDrawer, AiSettingsModal
+  state/                       # useWarRoomStore.ts (Zustand + localStorage saved deals & mastery)
+  utils/                       # export.ts (Markdown Executive Brief, CSV, JSON import/export, #model= URL sharing)
+  components/                  # IntakeInterrogator, WarRoomDashboard, MatrixEditor, GameTreeView, LeveragePlaybook, RedTeamPanel, GuidedLearningArena, SaveScenarioButton, ExportMenu, TemplateDrawer, AiSettingsModal
   App.tsx                      # Executive war-room shell, stage nav, dark/light theme toggle
 ```
 

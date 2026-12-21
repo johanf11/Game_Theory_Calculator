@@ -12,17 +12,18 @@ import {
 } from '../services/mockScenarios.ts'
 import { applySliderOverrides, solveGame } from '../solver/index.ts'
 import type { DrillAttempt } from '../types/learning.ts'
-import type {
-  AiConfig,
-  ConfidenceLevel,
-  GameModel,
-  InterviewQuestion,
-  PlayerId,
-  RedTeamMessage,
-  SavedScenarioRecord,
-  SolverResult,
+import {
+  MAX_STRATEGIES,
+  MIN_STRATEGIES,
+  type AiConfig,
+  type ConfidenceLevel,
+  type GameModel,
+  type InterviewQuestion,
+  type PlayerId,
+  type RedTeamMessage,
+  type SavedScenarioRecord,
+  type SolverResult,
 } from '../types/strategy.ts'
-import { MAX_STRATEGIES, MIN_STRATEGIES } from './gameReducer.ts'
 
 export type ActiveView = 'intake' | 'war-room' | 'learning'
 export type ThemeMode = 'dark' | 'light'

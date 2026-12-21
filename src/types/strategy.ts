@@ -1,3 +1,6 @@
+export const MIN_STRATEGIES = 2
+export const MAX_STRATEGIES = 5
+
 export type PlayerId = 'row' | 'col'
 
 export type ConfidenceLevel = 'low' | 'medium' | 'high'

@@ -1,12 +1,34 @@
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { AiSettingsModal } from './components/AiSettingsModal.tsx'
-import { GuidedLearningArena } from './components/GuidedLearningArena.tsx'
 import { IntakeInterrogator } from './components/IntakeInterrogator.tsx'
 import { TemplateDrawer } from './components/TemplateDrawer.tsx'
-import { WarRoomDashboard } from './components/WarRoomDashboard.tsx'
-import { YALE_GAME_LIBRARY } from './data/yaleGameLibrary.ts'
 import { useWarRoomStore } from './state/useWarRoomStore.ts'
+import { YALE_DRILL_COUNT } from './types/learning.ts'
 import { decodeShareableHash } from './utils/export.ts'
+
+const WarRoomDashboard = lazy(() =>
+  import('./components/WarRoomDashboard.tsx').then((m) => ({
+    default: m.WarRoomDashboard,
+  })),
+)
+
+const GuidedLearningArena = lazy(() =>
+  import('./components/GuidedLearningArena.tsx').then((m) => ({
+    default: m.GuidedLearningArena,
+  })),
+)
+
+function StageFallback({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex min-h-72 items-center justify-center rounded-xl border border-slate-200 bg-white p-8 text-sm font-medium text-slate-600 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+    >
+      {label}
+    </div>
+  )
+}
 
 export function App() {
   const activeView = useWarRoomStore((s) => s.activeView)
@@ -64,13 +86,13 @@ export function App() {
 
           <nav
             aria-label="Primary stages"
-            className="flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-800 dark:bg-slate-900"
+            className="flex max-w-full items-center overflow-x-auto rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-800 dark:bg-slate-900"
           >
             <button
               type="button"
               onClick={() => setActiveView('intake')}
               aria-current={activeView === 'intake' ? 'page' : undefined}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:text-sm ${
+              className={`shrink-0 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:text-sm ${
                 activeView === 'intake'
                   ? 'bg-white text-slate-950 shadow-xs dark:bg-slate-800 dark:text-white'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -82,7 +104,7 @@ export function App() {
               type="button"
               onClick={() => setActiveView('war-room')}
               aria-current={activeView === 'war-room' ? 'page' : undefined}
-              className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:text-sm ${
+              className={`flex shrink-0 items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:text-sm ${
                 activeView === 'war-room'
                   ? 'bg-white text-slate-950 shadow-xs dark:bg-slate-800 dark:text-white'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -97,7 +119,7 @@ export function App() {
               type="button"
               onClick={() => setActiveView('learning')}
               aria-current={activeView === 'learning' ? 'page' : undefined}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:text-sm ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:text-sm ${
                 activeView === 'learning'
                   ? 'bg-white text-slate-950 shadow-xs dark:bg-slate-800 dark:text-white'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -105,12 +127,12 @@ export function App() {
             >
               <span>3. Learning Arena</span>
               <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
-                {completedDrills}/{YALE_GAME_LIBRARY.length}
+                {completedDrills}/{YALE_DRILL_COUNT}
               </span>
             </button>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setTemplateDrawerOpen(true)}
@@ -153,8 +175,18 @@ export function App() {
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         {activeView === 'intake' && <IntakeInterrogator />}
-        {activeView === 'war-room' && <WarRoomDashboard />}
-        {activeView === 'learning' && <GuidedLearningArena />}
+        {activeView === 'war-room' && (
+          <Suspense fallback={<StageFallback label="Loading Executive War Room…" />}>
+            <WarRoomDashboard />
+          </Suspense>
+        )}
+        {activeView === 'learning' && (
+          <Suspense
+            fallback={<StageFallback label="Loading Yale ECON 159 Guided Learning Arena…" />}
+          >
+            <GuidedLearningArena />
+          </Suspense>
+        )}
       </main>
 
       <TemplateDrawer />

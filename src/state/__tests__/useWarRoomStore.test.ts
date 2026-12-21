@@ -34,20 +34,40 @@ describe('useWarRoomStore', () => {
     expect(useWarRoomStore.getState().sliderOverrides[slider.id]).toBe(slider.defaultValue)
   })
 
-  it('supports editing payoffs and resizing matrix within bounds', () => {
+  it('supports editing payoffs, bounds clamping (2..5), index deletion, and invalid payoff guards', () => {
     useWarRoomStore.getState().loadScenario('prisoners-dilemma')
-    useWarRoomStore.getState().addRow()
-    useWarRoomStore.getState().addCol()
-    expect(useWarRoomStore.getState().model.rowStrategies).toHaveLength(3)
-    expect(useWarRoomStore.getState().model.colStrategies).toHaveLength(3)
 
-    useWarRoomStore.getState().setPayoff(2, 2, 'row', 9)
-    expect(useWarRoomStore.getState().model.payoffs[2][2].rowPayoff).toBe(9)
-
+    // Cannot shrink below 2x2
     useWarRoomStore.getState().removeRow()
     useWarRoomStore.getState().removeCol()
     expect(useWarRoomStore.getState().model.rowStrategies).toHaveLength(2)
     expect(useWarRoomStore.getState().model.colStrategies).toHaveLength(2)
+
+    // Expand up to max 5x5 and verify upper clamp
+    for (let i = 0; i < 5; i += 1) {
+      useWarRoomStore.getState().addRow()
+      useWarRoomStore.getState().addCol()
+    }
+    expect(useWarRoomStore.getState().model.rowStrategies).toHaveLength(5)
+    expect(useWarRoomStore.getState().model.colStrategies).toHaveLength(5)
+
+    // Payoff updates + non-finite / -0 guards
+    useWarRoomStore.getState().setPayoff(2, 2, 'row', 9)
+    expect(useWarRoomStore.getState().model.payoffs[2][2].rowPayoff).toBe(9)
+    useWarRoomStore.getState().setPayoff(2, 2, 'row', Number.NaN)
+    useWarRoomStore.getState().setPayoff(2, 2, 'row', Number.POSITIVE_INFINITY)
+    expect(useWarRoomStore.getState().model.payoffs[2][2].rowPayoff).toBe(9)
+    useWarRoomStore.getState().setPayoff(2, 2, 'col', -0)
+    expect(Object.is(useWarRoomStore.getState().model.payoffs[2][2].colPayoff, 0)).toBe(true)
+
+    // Delete specific middle row/col and verify remaining strategies stay unique on re-add
+    useWarRoomStore.getState().removeRow(1)
+    useWarRoomStore.getState().removeCol(1)
+    expect(useWarRoomStore.getState().model.rowStrategies).toHaveLength(4)
+    expect(useWarRoomStore.getState().model.colStrategies).toHaveLength(4)
+    useWarRoomStore.getState().addRow()
+    const rowIds = useWarRoomStore.getState().model.rowStrategies.map((s) => s.id)
+    expect(new Set(rowIds).size).toBe(rowIds.length)
   })
 
   it('runs the full mock AI intake flow and populates the War Room', async () => {

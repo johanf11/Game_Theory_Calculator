@@ -1,5 +1,5 @@
 import { cloneGameModel } from '../services/mockScenarios.ts'
-import { MAX_STRATEGIES, MIN_STRATEGIES } from '../state/gameReducer.ts'
+import { MAX_STRATEGIES, MIN_STRATEGIES } from '../types/strategy.ts'
 import type {
   ConfidenceLevel,
   GameArchetype,

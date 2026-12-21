@@ -14,6 +14,19 @@ export {
 export { computeMixedEquilibrium } from './msne'
 export { findParetoOptimal, isParetoDominatedBy } from './pareto'
 export {
+  solveExtensiveForm,
+  type CommitmentShift,
+  type ExtensiveFormOptions,
+  type ExtensiveFormResult,
+  type MoveOrderComparison,
+  type MoveOrderVerdict,
+  type NonCredibleThreat,
+  type PrunedBranch,
+  type SecondMoverBranch,
+  type SpeOutcome,
+  type SubgameNode,
+} from './extensiveForm'
+export {
   applySliderOverrides,
   computeMinimax,
   computeRobustness,

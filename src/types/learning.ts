@@ -73,6 +73,8 @@ export const LEARNING_CATEGORIES: readonly LearningCategoryMeta[] = [
   { id: 'asymmetric-info', label: 'Asymmetric Information', shortLabel: 'Asymmetric Info', lectures: 'Lectures 23–24' },
 ] as const
 
+export const YALE_DRILL_COUNT = 24
+
 export interface LearningChoice {
   id: string
   label: string

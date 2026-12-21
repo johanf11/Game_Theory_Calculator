@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Suspense, lazy, useMemo, useState } from 'react'
 import { useWarRoomStore } from '../state/useWarRoomStore.ts'
 import { ExportMenu } from './ExportMenu.tsx'
 import { LeveragePlaybook } from './LeveragePlaybook.tsx'
@@ -6,6 +6,11 @@ import { MatrixEditor } from './MatrixEditor.tsx'
 import { RedTeamPanel } from './RedTeamPanel.tsx'
 import { SaveScenarioButton } from './SaveScenarioButton.tsx'
 
+const GameTreeView = lazy(() =>
+  import('./GameTreeView.tsx').then((m) => ({ default: m.GameTreeView })),
+)
+
+type LeftViewTab = 'matrix' | 'tree'
 type RightPanelTab = 'playbook' | 'red-team'
 
 function formatNum(value: number): string {
@@ -50,6 +55,7 @@ export function WarRoomDashboard() {
   const isBriefOpen =
     briefToggle.modelId === model.id ? briefToggle.open : !model.isClassicTemplate
 
+  const [leftView, setLeftView] = useState<LeftViewTab>('matrix')
   const [activeTab, setActiveTab] = useState<RightPanelTab>('playbook')
   const [showIndifferenceMath, setShowIndifferenceMath] = useState(false)
 
@@ -353,9 +359,69 @@ export function WarRoomDashboard() {
 
       {/* Split-Screen War Room Body */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Column: Payoff Matrix + Mathematical Solution Breakdown */}
+        {/* Left Column: Payoff Matrix / Game Tree + Mathematical Solution Breakdown */}
         <div className="space-y-6 lg:col-span-7">
-          <MatrixEditor />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="tablist"
+              aria-label="Game representation view"
+              className="inline-flex rounded-lg border border-slate-200 bg-slate-100/90 p-0.5 dark:border-slate-800 dark:bg-slate-900"
+            >
+              <button
+                type="button"
+                role="tab"
+                id="warroom-left-tab-matrix"
+                aria-selected={leftView === 'matrix'}
+                onClick={() => setLeftView('matrix')}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                  leftView === 'matrix'
+                    ? 'bg-white text-slate-950 shadow-2xs dark:bg-slate-800 dark:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                }`}
+              >
+                Payoff Matrix (Normal Form)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="warroom-left-tab-tree"
+                aria-selected={leftView === 'tree'}
+                onClick={() => setLeftView('tree')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                  leftView === 'tree'
+                    ? 'bg-white text-slate-950 shadow-2xs dark:bg-slate-800 dark:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                }`}
+              >
+                <span>Game Tree (Backward Induction)</span>
+                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+                  SPE
+                </span>
+              </button>
+            </div>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              {leftView === 'tree'
+                ? 'Sliders on the right update branches & SPE live'
+                : 'Edit payoffs or switch to Game Tree for sequential rollback'}
+            </span>
+          </div>
+
+          {leftView === 'matrix' ? (
+            <MatrixEditor />
+          ) : (
+            <Suspense
+              fallback={
+                <div
+                  role="status"
+                  className="flex min-h-64 items-center justify-center rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                >
+                  Loading Game Tree &amp; Backward Induction…
+                </div>
+              }
+            >
+              <GameTreeView />
+            </Suspense>
+          )}
 
           {/* Mathematical Solution Breakdown Card */}
           <section

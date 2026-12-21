@@ -36,7 +36,8 @@ src/
     msne.ts                         # 2x2 Mixed Strategy Nash Equilibrium & indifference equations
     pareto.ts                       # Pareto optimality & mutual-gain analysis
     robustness.ts                   # Minimax downside protection, slider overrides, tipping-point sweep, trap detector
-    index.ts                        # Unified solveGame(model, sliderOverrides?) entrypoint
+    extensiveForm.ts                # 2-stage backward induction (SPE), first-mover advantage, threat credibility & commitment pruning
+    index.ts                        # Unified solveGame(model, sliderOverrides?) & solveExtensiveForm entrypoint
   services/
     mockScenarios.ts                # Vendor Lock-In, Hostile M&A, Geopolitical Ceasefire + 6 classic templates
     aiStrategist.ts                 # 5-dimension intake interrogator, JSON GameModel generator, Red-Team simulator
@@ -48,6 +49,7 @@ src/
     IntakeInterrogator.tsx          # Stage 1: AI Guided Intake wizard + 1-click executive scenarios
     WarRoomDashboard.tsx            # Stage 2–3: Split-screen war-room, stakeholder brief, sliders & tabs
     MatrixEditor.tsx                # Editable payoff matrix with confidence indicators, slider deltas & highlights
+    GameTreeView.tsx                # Interactive SVG extensive-form tree with SPE highlights & Burn-the-Boats pruning
     LeveragePlaybook.tsx            # Mechanism-design detector, downside protection & "How to Change the Game" cards
     RedTeamPanel.tsx                # Adversarial counterpart pushback simulator
     GuidedLearningArena.tsx         # Stage 5: Yale ECON 159 rapid practice runner, factor analysis & War Room transfer

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { MAX_STRATEGIES, MIN_STRATEGIES } from '../state/gameReducer.ts'
 import { useWarRoomStore } from '../state/useWarRoomStore.ts'
+import { MAX_STRATEGIES, MIN_STRATEGIES } from '../types/strategy.ts'
 import type {
   ConfidenceLevel,
   DominanceEliminationStep,
