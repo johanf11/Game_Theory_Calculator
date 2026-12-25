@@ -1,4 +1,5 @@
 import { Suspense, lazy, useMemo, useState } from 'react'
+import { classifyPureEquilibria, isConstantColPayoffGame } from '../solver/index.ts'
 import { useWarRoomStore } from '../state/useWarRoomStore.ts'
 import { ExportMenu } from './ExportMenu.tsx'
 import { LeveragePlaybook } from './LeveragePlaybook.tsx'
@@ -458,39 +459,120 @@ export function WarRoomDashboard() {
                     randomize or restructure incentives.
                   </p>
                 ) : (
-                  <ul className="mt-2.5 space-y-2">
-                    {solverResult.pureEquilibria.map((eq) => {
-                      const rowLabel =
-                        effectiveModel.rowStrategies[eq.row]?.label || `Row ${eq.row + 1}`
-                      const colLabel =
-                        effectiveModel.colStrategies[eq.col]?.label || `Col ${eq.col + 1}`
-                      const cell = effectiveModel.payoffs[eq.row]?.[eq.col]
-                      const isPareto = paretoSet.has(`${eq.row}-${eq.col}`)
+                  (() => {
+                    const classifiedPsnes = classifyPureEquilibria(
+                      effectiveModel,
+                      solverResult.pureEquilibria,
+                    )
+                    const isNatureGame =
+                      classifiedPsnes.length > 1 && isConstantColPayoffGame(effectiveModel)
 
-                      return (
-                        <li
-                          key={`psne-${eq.row}-${eq.col}`}
-                          className="rounded-md border border-emerald-200/80 bg-white p-2.5 text-xs dark:border-emerald-900/70 dark:bg-slate-900"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-1.5">
-                            <span className="font-semibold text-slate-950 dark:text-slate-50">
-                              ({rowLabel}, {colLabel})
-                            </span>
-                            {cell && (
-                              <span className="font-mono text-xs font-bold text-emerald-700 tabular-nums dark:text-emerald-300">
-                                ({formatNum(cell.rowPayoff)}, {formatNum(cell.colPayoff)})
-                              </span>
-                            )}
-                          </div>
-                          {!isPareto && (
-                            <p className="mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                              Pareto-inefficient equilibrium — value is left on the table.
-                            </p>
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ul>
+                    return (
+                      <div className="mt-2.5 space-y-2.5">
+                        {isNatureGame && (
+                          <p className="rounded-md border border-indigo-200/80 bg-indigo-50/70 px-2.5 py-2 text-[11px] leading-relaxed text-indigo-950 dark:border-indigo-900/70 dark:bg-indigo-950/40 dark:text-indigo-200">
+                            <strong>Game vs. Nature:</strong> {colPlayerName} has identical payoffs
+                            across outcomes, so every column&apos;s best row counts as a
+                            mathematical PSNE. Focus on the <strong>Best PSNE</strong> and{' '}
+                            <strong>Minimax Floor</strong>.
+                          </p>
+                        )}
+                        <ul className="space-y-2">
+                          {classifiedPsnes.map((item) => {
+                            const eq = item.coord
+                            const rowLabel =
+                              effectiveModel.rowStrategies[eq.row]?.label || `Row ${eq.row + 1}`
+                            const colLabel =
+                              effectiveModel.colStrategies[eq.col]?.label || `Col ${eq.col + 1}`
+                            const cell = effectiveModel.payoffs[eq.row]?.[eq.col]
+                            const isPareto = paretoSet.has(`${eq.row}-${eq.col}`)
+                            const isInferior = item.tier === 'inferior'
+                            const isBest = item.tier === 'best'
+                            const domBy = item.dominatedByPsne
+                            const domByRow = domBy
+                              ? effectiveModel.rowStrategies[domBy.row]?.label ||
+                                `Row ${domBy.row + 1}`
+                              : null
+                            const domByCol = domBy
+                              ? effectiveModel.colStrategies[domBy.col]?.label ||
+                                `Col ${domBy.col + 1}`
+                              : null
+                            const domByCell = domBy
+                              ? effectiveModel.payoffs[domBy.row]?.[domBy.col]
+                              : null
+
+                            return (
+                              <li
+                                key={`psne-${eq.row}-${eq.col}`}
+                                className={`rounded-md border p-2.5 text-xs ${
+                                  isInferior
+                                    ? 'border-dashed border-slate-300 bg-slate-50/90 dark:border-slate-700 dark:bg-slate-900/60'
+                                    : 'border-emerald-300/90 bg-white dark:border-emerald-800/80 dark:bg-slate-900'
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span
+                                      className={`font-semibold ${
+                                        isInferior
+                                          ? 'text-slate-700 dark:text-slate-300'
+                                          : 'text-slate-950 dark:text-slate-50'
+                                      }`}
+                                    >
+                                      ({rowLabel}, {colLabel})
+                                    </span>
+                                    {isBest && (
+                                      <span className="rounded bg-emerald-700 px-1.5 py-0.5 text-[10px] font-bold text-white dark:bg-emerald-500 dark:text-slate-950">
+                                        ★ Best Payoff
+                                      </span>
+                                    )}
+                                    {!isBest && !isInferior && item.isBestForRow && classifiedPsnes.length > 1 && (
+                                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+                                        Best for {rowPlayerName}
+                                      </span>
+                                    )}
+                                    {isInferior && (
+                                      <span className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
+                                        Lower Payoff
+                                      </span>
+                                    )}
+                                  </div>
+                                  {cell && (
+                                    <span
+                                      className={`font-mono text-xs font-bold tabular-nums ${
+                                        isInferior
+                                          ? 'text-slate-600 dark:text-slate-400'
+                                          : 'text-emerald-700 dark:text-emerald-300'
+                                      }`}
+                                    >
+                                      ({formatNum(cell.rowPayoff)}, {formatNum(cell.colPayoff)})
+                                    </span>
+                                  )}
+                                </div>
+                                {isInferior && domByRow && domByCol && domByCell ? (
+                                  <p className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+                                    Technically stable only if &ldquo;{colLabel}&rdquo; occurs, but
+                                    strictly worse than{' '}
+                                    <strong>
+                                      ({domByRow}, {domByCol})
+                                    </strong>{' '}
+                                    ({formatNum(domByCell.rowPayoff)},{' '}
+                                    {formatNum(domByCell.colPayoff)}).
+                                  </p>
+                                ) : (
+                                  !isPareto && (
+                                    <p className="mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                                      Pareto-inefficient equilibrium — value is left on the table.
+                                    </p>
+                                  )
+                                )}
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </div>
+                    )
+                  })()
                 )}
               </div>
 

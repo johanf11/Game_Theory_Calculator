@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { GameModel, MatrixGame } from '../../types/strategy'
 import {
   applySliderOverrides,
+  classifyPureEquilibria,
   computeBestResponses,
   computeMinimax,
   computeMixedEquilibrium,
@@ -9,6 +10,7 @@ import {
   findParetoOptimal,
   findPureEquilibria,
   getDominanceRelation,
+  isConstantColPayoffGame,
   runSensitivitySweep,
   solveGame,
 } from '../index'
@@ -870,5 +872,57 @@ describe('Robustness, structural traps & sensitivity sweeps (PRD v2)', () => {
       guaranteedPayoff: 3,
       worstCaseCell: { row: 1, col: 1 },
     })
+  })
+
+  it("ranks Pascal's Wager and Stag Hunt best-payoff PSNE above Pareto-inferior PSNE and detects Game vs. Nature", () => {
+    const pascalWithCost: MatrixGame = {
+      title: "Pascal's Wager (Finite Cost)",
+      rowPlayer: { id: 'row', name: 'Decision Maker' },
+      colPlayer: { id: 'col', name: 'State of Nature' },
+      rowStrategies: [
+        { id: 'r0', label: 'Believe' },
+        { id: 'r1', label: 'Disbelieve' },
+      ],
+      colStrategies: [
+        { id: 'c0', label: 'God Exists' },
+        { id: 'c1', label: 'God Does Not Exist' },
+      ],
+      payoffs: [
+        [
+          { rowPayoff: 1000, colPayoff: 0 },
+          { rowPayoff: -1, colPayoff: 0 },
+        ],
+        [
+          { rowPayoff: -1000, colPayoff: 0 },
+          { rowPayoff: 0, colPayoff: 0 },
+        ],
+      ],
+    }
+
+    expect(isConstantColPayoffGame(pascalWithCost)).toBe(true)
+    expect(isConstantColPayoffGame(battleOfTheSexes)).toBe(false)
+
+    const pascalSolved = solveGame(pascalWithCost)
+    const pascalRanked = classifyPureEquilibria(pascalWithCost, pascalSolved.pureEquilibria)
+    expect(pascalRanked).toHaveLength(2)
+    expect(pascalRanked[0]).toMatchObject({
+      coord: { row: 0, col: 0 },
+      tier: 'best',
+      isBestForRow: true,
+    })
+    expect(pascalRanked[1]).toMatchObject({
+      coord: { row: 1, col: 1 },
+      tier: 'inferior',
+      dominatedByPsne: { row: 0, col: 0 },
+    })
+    expect(pascalSolved.robustness?.recommendedRationale).toContain('non-strategic')
+    expect(pascalSolved.robustness?.recommendedRationale).not.toContain('Coordinate expectations')
+
+    // Battle of the Sexes: neither PSNE Pareto-dominates the other -> both stay primary, Opera marked best for Row
+    const bosSolved = solveGame(battleOfTheSexes)
+    const bosRanked = classifyPureEquilibria(battleOfTheSexes, bosSolved.pureEquilibria)
+    expect(bosRanked.map((c) => c.tier)).toEqual(['primary', 'primary'])
+    expect(bosRanked[0]).toMatchObject({ coord: { row: 0, col: 0 }, isBestForRow: true })
+    expect(bosRanked[1]).toMatchObject({ coord: { row: 1, col: 1 }, isBestForRow: false })
   })
 })

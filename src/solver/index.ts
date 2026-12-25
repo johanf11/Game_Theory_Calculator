@@ -5,7 +5,15 @@ import { findParetoOptimal } from './pareto'
 import { findPureEquilibria } from './psne'
 import { applySliderOverrides, computeRobustness } from './robustness'
 
-export { computeBestResponses, findPureEquilibria, type PsneResult } from './psne'
+export {
+  classifyPureEquilibria,
+  computeBestResponses,
+  findPureEquilibria,
+  isConstantColPayoffGame,
+  type ClassifiedPsne,
+  type PsneResult,
+  type PsneTier,
+} from './psne'
 export {
   findDominanceSteps,
   getDominanceRelation,

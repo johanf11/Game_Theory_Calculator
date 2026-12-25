@@ -14,7 +14,7 @@ import type {
   TimeHorizon,
 } from '../types/strategy'
 import { isParetoDominatedBy } from './pareto'
-import { findPureEquilibria } from './psne'
+import { findPureEquilibria, isConstantColPayoffGame } from './psne'
 
 const SENSITIVITY_SAMPLE_COUNT = 9
 
@@ -629,6 +629,7 @@ export function computeRobustness(
     recommendedRowLabel = game.rowStrategies[bestEq.row]?.label ?? `Row ${bestEq.row + 1}`
     const domKind = getRowDominanceSummary(bestEq.row, numRows, dominanceSteps)
 
+    const isNatureGame = isConstantColPayoffGame(game)
     const notes: string[] = [
       `"${recommendedRowLabel}" achieves the highest equilibrium payoff (${formatNumber(bestPayoff)}) across ${psne.length} pure equilibria at ${formatCellPair(game, bestEq)}.`,
     ]
@@ -637,7 +638,17 @@ export function computeRobustness(
     } else if (domKind === 'weak') {
       notes.push('It is weakly dominant.')
     }
-    if (rowMinimax && rowMinimax.strategyIndex === bestEq.row) {
+    if (isNatureGame) {
+      if (rowMinimax && rowMinimax.strategyIndex === bestEq.row) {
+        notes.push(
+          `Because ${game.colPlayer.name} is non-strategic (constant payoffs), every column's best row is technically a PSNE—focus on this highest-payoff equilibrium and its minimax downside-protection floor (${formatNumber(rowMinimax.guaranteedPayoff)}).`,
+        )
+      } else if (rowMinimax) {
+        notes.push(
+          `Because ${game.colPlayer.name} is non-strategic (constant payoffs), prioritize this highest-payoff equilibrium or hedge with "${rowMinimax.strategyLabel}" (minimax floor: ${formatNumber(rowMinimax.guaranteedPayoff)}).`,
+        )
+      }
+    } else if (rowMinimax && rowMinimax.strategyIndex === bestEq.row) {
       notes.push(
         `It also matches the minimax downside-protection floor (${formatNumber(rowMinimax.guaranteedPayoff)}). Coordinate expectations clearly to avoid miscoordination or brinkmanship across multiple equilibria.`,
       )

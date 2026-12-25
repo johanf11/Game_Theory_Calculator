@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { classifyPureEquilibria, type ClassifiedPsne } from '../solver/index.ts'
 import { useWarRoomStore } from '../state/useWarRoomStore.ts'
 import { MAX_STRATEGIES, MIN_STRATEGIES } from '../types/strategy.ts'
 import type {
@@ -158,13 +159,18 @@ export function MatrixEditor({
   const canRemoveCol = colCount > MIN_STRATEGIES
 
   const solverHighlights = useMemo(() => {
-    const psneSet = new Set<string>()
+    const psneMap = new Map<string, ClassifiedPsne>()
     const paretoSet = new Set<string>()
     const dominatedRows = new Map<number, DominanceEliminationStep>()
     const dominatedCols = new Map<number, DominanceEliminationStep>()
 
-    for (const eq of solverResult.pureEquilibria) {
-      psneSet.add(cellKey(eq.row, eq.col))
+    const classified = classifyPureEquilibria(effectiveModel, solverResult.pureEquilibria)
+    let hasInferiorPsne = false
+    for (const item of classified) {
+      psneMap.set(cellKey(item.coord.row, item.coord.col), item)
+      if (item.tier === 'inferior') {
+        hasInferiorPsne = true
+      }
     }
 
     for (const cell of solverResult.paretoOptimal) {
@@ -179,8 +185,8 @@ export function MatrixEditor({
       }
     }
 
-    return { psneSet, paretoSet, dominatedRows, dominatedCols }
-  }, [solverResult])
+    return { psneMap, hasInferiorPsne, paretoSet, dominatedRows, dominatedCols }
+  }, [effectiveModel, solverResult])
 
   const minimaxRowIndex = solverResult.robustness?.rowMinimax?.strategyIndex ?? null
   const minimaxRowGuaranteed = solverResult.robustness?.rowMinimax?.guaranteedPayoff ?? null
@@ -681,7 +687,10 @@ export function MatrixEditor({
                       effectiveModel.payoffs[rowIndex]?.[colIndex] ?? baseCell
 
                     const key = cellKey(rowIndex, colIndex)
-                    const isPsne = solverHighlights.psneSet.has(key)
+                    const psneInfo = solverHighlights.psneMap.get(key)
+                    const isPsne = psneInfo !== undefined
+                    const isBestPsne = psneInfo?.tier === 'best'
+                    const isInferiorPsne = psneInfo?.tier === 'inferior'
                     const isPareto = solverHighlights.paretoSet.has(key)
                     const isRowBest = Boolean(
                       solverResult.rowBestResponses[rowIndex]?.[colIndex],
@@ -720,7 +729,9 @@ export function MatrixEditor({
                     const cellHasError = isRowInvalid || isColInvalid
 
                     const cellBgClass = isPsne
-                      ? 'bg-emerald-50/85 ring-2 ring-inset ring-emerald-600/85 dark:bg-emerald-950/35 dark:ring-emerald-400/80'
+                      ? isInferiorPsne
+                        ? 'bg-slate-50/90 ring-1 ring-inset ring-slate-400/80 dark:bg-slate-900/75 dark:ring-slate-600'
+                        : 'bg-emerald-50/90 ring-2 ring-inset ring-emerald-600/90 dark:bg-emerald-950/40 dark:ring-emerald-400/85'
                       : isDominatedCell
                         ? 'bg-slate-100/75 dark:bg-slate-950/60'
                         : 'bg-white dark:bg-slate-900'
@@ -747,8 +758,25 @@ export function MatrixEditor({
                           {/* Top badge row: PSNE, Pareto, Confidence */}
                           <div className="flex flex-wrap items-center justify-center gap-1">
                             {isPsne && (
-                              <span className="inline-flex items-center rounded bg-emerald-700 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase dark:bg-emerald-500 dark:text-slate-950">
-                                PSNE
+                              <span
+                                title={
+                                  isBestPsne
+                                    ? 'Highest-payoff Pure Strategy Nash Equilibrium'
+                                    : isInferiorPsne
+                                      ? 'Lower-payoff equilibrium: technically stable only if this column occurs, but strictly worse than the Best PSNE'
+                                      : 'Pure Strategy Nash Equilibrium'
+                                }
+                                className={
+                                  isInferiorPsne
+                                    ? 'inline-flex items-center rounded border border-dashed border-slate-400 bg-white px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-slate-600 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-300'
+                                    : 'inline-flex items-center rounded bg-emerald-700 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase dark:bg-emerald-500 dark:text-slate-950'
+                                }
+                              >
+                                {isBestPsne
+                                  ? '★ Best PSNE'
+                                  : isInferiorPsne
+                                    ? 'Lower-Payoff PSNE'
+                                    : 'PSNE'}
                               </span>
                             )}
                             {isPareto && (
@@ -960,10 +988,18 @@ export function MatrixEditor({
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="rounded bg-emerald-700 px-1 py-0.5 text-[10px] font-bold text-white dark:bg-emerald-500 dark:text-slate-950">
-                PSNE
+                {solverHighlights.hasInferiorPsne ? '★ Best PSNE' : 'PSNE'}
               </span>
-              <span>Equilibrium</span>
+              <span>{solverHighlights.hasInferiorPsne ? 'Best-payoff equilibrium' : 'Equilibrium'}</span>
             </span>
+            {solverHighlights.hasInferiorPsne && (
+              <span className="inline-flex items-center gap-1">
+                <span className="rounded border border-dashed border-slate-400 bg-white px-1 py-0.5 text-[10px] font-semibold text-slate-600 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-300">
+                  Lower-Payoff PSNE
+                </span>
+                <span>Pareto-inferior</span>
+              </span>
+            )}
             <span className="inline-flex items-center gap-1">
               <span className="border-b-2 border-indigo-700 px-0.5 font-bold text-indigo-800 dark:border-indigo-400 dark:text-indigo-300">
                 BR
