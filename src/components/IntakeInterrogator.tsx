@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react'
-import { SAMPLE_INTAKE_PROMPTS } from '../services/aiStrategist.ts'
+import { isLiveAiConfigured, SAMPLE_INTAKE_PROMPTS } from '../services/aiStrategist.ts'
 import { EXECUTIVE_SCENARIOS } from '../services/mockScenarios.ts'
 import { useWarRoomStore } from '../state/useWarRoomStore.ts'
 import type { AiProvider, InterviewDimension } from '../types/strategy.ts'
@@ -16,6 +16,7 @@ const PROVIDER_LABELS: Record<AiProvider, string> = {
   openai: 'OpenAI',
   anthropic: 'Anthropic',
   gemini: 'Gemini',
+  'custom-backend': 'Custom API',
 }
 
 export function IntakeInterrogator() {
@@ -51,7 +52,7 @@ export function IntakeInterrogator() {
   }
 
   const isLiveMode = aiConfig.mode === 'live'
-  const liveReady = isLiveMode && aiConfig.apiKey.trim().length > 0
+  const liveReady = isLiveAiConfigured(aiConfig)
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-8">

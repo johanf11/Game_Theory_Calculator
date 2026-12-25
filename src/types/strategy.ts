@@ -234,13 +234,14 @@ export interface RedTeamMessage {
   recommendedCounter?: string
 }
 
-export type AiProvider = 'openai' | 'anthropic' | 'gemini'
+export type AiProvider = 'openai' | 'anthropic' | 'gemini' | 'custom-backend'
 
 export interface AiConfig {
   mode: 'mock' | 'live'
   provider: AiProvider
   apiKey: string
   modelName: string
+  apiBaseUrl?: string
 }
 
 export interface SavedScenarioRecord {

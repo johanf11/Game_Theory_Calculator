@@ -104,7 +104,9 @@ export function RedTeamPanel() {
 
   const modeLabel =
     aiConfig.mode === 'live'
-      ? `Live ${aiConfig.provider.toUpperCase()}`
+      ? aiConfig.provider === 'custom-backend'
+        ? 'Live Custom API'
+        : `Live ${aiConfig.provider.toUpperCase()}`
       : 'Strategic Simulator'
 
   return (

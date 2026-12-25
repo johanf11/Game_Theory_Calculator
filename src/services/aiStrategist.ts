@@ -19,6 +19,7 @@ import type {
   TimeHorizon,
   VetoPlayer,
 } from '../types/strategy.ts'
+import { getRuntimeApiBaseUrl, normalizeApiBaseUrl } from '../config/runtimeConfig.ts'
 import { cloneGameModel, getScenarioById } from './mockScenarios.ts'
 
 export interface SampleIntakePrompt {
@@ -49,6 +50,7 @@ export const DEFAULT_PROVIDER_MODELS: Readonly<Record<AiProvider, string>> = {
   openai: 'gpt-4o-mini',
   anthropic: 'claude-3-5-sonnet-latest',
   gemini: 'gemini-2.0-flash',
+  'custom-backend': 'default',
 }
 
 function readEnvVar(name: string): string {
@@ -58,12 +60,24 @@ function readEnvVar(name: string): string {
 }
 
 function buildDefaultAiConfig(): AiConfig {
+  const runtimeApiBaseUrl = getRuntimeApiBaseUrl()
+  if (runtimeApiBaseUrl) {
+    return {
+      mode: 'live',
+      provider: 'custom-backend',
+      apiKey: '',
+      apiBaseUrl: runtimeApiBaseUrl,
+      modelName: DEFAULT_PROVIDER_MODELS['custom-backend'],
+    }
+  }
+
   const openaiKey = readEnvVar('VITE_OPENAI_API_KEY')
   if (openaiKey) {
     return {
       mode: 'live',
       provider: 'openai',
       apiKey: openaiKey,
+      apiBaseUrl: '',
       modelName: DEFAULT_PROVIDER_MODELS.openai,
     }
   }
@@ -74,6 +88,7 @@ function buildDefaultAiConfig(): AiConfig {
       mode: 'live',
       provider: 'anthropic',
       apiKey: anthropicKey,
+      apiBaseUrl: '',
       modelName: DEFAULT_PROVIDER_MODELS.anthropic,
     }
   }
@@ -84,6 +99,7 @@ function buildDefaultAiConfig(): AiConfig {
       mode: 'live',
       provider: 'gemini',
       apiKey: geminiKey,
+      apiBaseUrl: '',
       modelName: DEFAULT_PROVIDER_MODELS.gemini,
     }
   }
@@ -92,6 +108,7 @@ function buildDefaultAiConfig(): AiConfig {
     mode: 'mock',
     provider: 'openai',
     apiKey: '',
+    apiBaseUrl: '',
     modelName: DEFAULT_PROVIDER_MODELS.openai,
   }
 }
@@ -477,8 +494,29 @@ function buildDomainQuestions(domain: ScenarioDomain, rawScenario: string): Inte
   }
 }
 
+export function isLiveAiConfigured(aiConfig: AiConfig): boolean {
+  if (aiConfig.mode !== 'live') {
+    return false
+  }
+  if (aiConfig.provider === 'custom-backend') {
+    return normalizeApiBaseUrl(aiConfig.apiBaseUrl ?? '').length > 0
+  }
+  return aiConfig.apiKey.trim().length > 0
+}
+
 function isLiveConfigured(aiConfig: AiConfig): boolean {
-  return aiConfig.mode === 'live' && aiConfig.apiKey.trim().length > 0
+  return isLiveAiConfigured(aiConfig)
+}
+
+export function resolveCustomBackendEndpoint(apiBaseUrl: string): string {
+  const normalized = normalizeApiBaseUrl(apiBaseUrl)
+  if (!normalized) {
+    throw new Error('Backend endpoint URL is required for Custom Backend mode.')
+  }
+  if (/\/(?:complete|chat\/completions)$/i.test(normalized)) {
+    return normalized
+  }
+  return normalized === '/' ? '/api/ai/complete' : `${normalized}/api/ai/complete`
 }
 
 function extractJsonPayload(rawText: string): unknown {
@@ -512,6 +550,62 @@ async function callLiveLlmJson(
   const model = aiConfig.modelName.trim() || DEFAULT_PROVIDER_MODELS[aiConfig.provider]
 
   try {
+    if (aiConfig.provider === 'custom-backend') {
+      const endpoint = resolveCustomBackendEndpoint(aiConfig.apiBaseUrl ?? '')
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      }
+      if (apiKey) {
+        headers.Authorization = `Bearer ${apiKey}`
+      }
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model,
+          temperature: 0.35,
+          responseFormat: 'json',
+          systemPrompt,
+          userPrompt,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+      })
+
+      if (!response.ok) {
+        const detail = await response.text().catch(() => response.statusText)
+        throw new Error(`Custom Backend HTTP ${response.status}: ${detail.slice(0, 180)}`)
+      }
+
+      const data = (await response.json()) as {
+        data?: unknown
+        result?: unknown
+        content?: unknown
+        choices?: Array<{ message?: { content?: string } }>
+      }
+
+      if (data && typeof data === 'object') {
+        if (data.data !== undefined) {
+          return typeof data.data === 'string' ? extractJsonPayload(data.data) : data.data
+        }
+        if (data.result !== undefined) {
+          return typeof data.result === 'string' ? extractJsonPayload(data.result) : data.result
+        }
+        if (typeof data.content === 'string') {
+          return extractJsonPayload(data.content)
+        }
+        const openAiContent = data.choices?.[0]?.message?.content
+        if (typeof openAiContent === 'string' && openAiContent.trim()) {
+          return extractJsonPayload(openAiContent)
+        }
+      }
+
+      return data
+    }
+
     if (aiConfig.provider === 'openai') {
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
@@ -619,7 +713,7 @@ async function callLiveLlmJson(
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown network error'
     throw new Error(
-      `Live AI strategist (${aiConfig.provider}) failed: ${message}. Check your API key/CORS settings or switch to Built-in Strategist (Mock) mode.`,
+      `Live AI strategist (${aiConfig.provider}) failed: ${message}. Check your backend URL, API key, or CORS settings—or switch to Built-in Strategist (Mock) mode.`,
     )
   }
 }

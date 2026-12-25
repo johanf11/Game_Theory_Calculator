@@ -59,5 +59,21 @@ src/
     AiSettingsModal.tsx             # Mock Copilot / Live LLM (OpenAI, Anthropic, Gemini) configuration modal
   utils/
     export.ts                       # Markdown brief, RFC 4180 CSV, JSON export/import validation & URL hash codec
+  config/
+    runtimeConfig.ts                # Cloud-agnostic API_BASE_URL reader (window.__APP_CONFIG__ + VITE_API_BASE_URL)
   App.tsx                           # Executive shell, stage nav, and dark/light theme toggle
+server.mjs                          # Zero-dependency Node static server (PORT, /healthz, runtime /config.js)
+vercel.json                         # SPA rewrite config for 1-click Vercel deployment
 ```
+
+## Multi-Cloud Portability (Cloud Run, AWS, Vercel)
+
+This app intentionally has **zero cloud-provider SDK lock-in**:
+
+- **Static hosts (AWS S3 + CloudFront, AWS Amplify, Vercel, GitHub Pages):** Run `npm run build` and deploy `dist/`. Set `VITE_API_BASE_URL` at build time if you want to default the frontend to your backend API. `vercel.json` is included for Vercel SPA routing.
+- **Container / Node hosts (Google Cloud Run, AWS App Runner, AWS ECS/Fargate, Fly.io, Render):** Run `npm run build && npm start` (`server.mjs` listens on `0.0.0.0:$PORT`, serves `dist/`, exposes `GET /healthz`, and serves `/config.js` dynamically from `API_BASE_URL` so you can switch backends without rebuilding).
+- **Custom Backend API Contract (`AWS API Gateway / Lambda / Bedrock` or `Vercel Functions`):**
+  - Select **Live Backend / LLM → Custom API** in the UI (or set `API_BASE_URL` / `VITE_API_BASE_URL`).
+  - The frontend sends `POST {API_BASE_URL}/api/ai/complete` with JSON body `{ model, temperature, responseFormat: "json", systemPrompt, userPrompt, messages }` (and optional `Authorization: Bearer <token>`).
+  - Return JSON in any of these formats: `{ "data": <json> }`, `{ "content": "<json-string>" }`, standard OpenAI `{ "choices": [{ "message": { "content": "<json-string>" } }] }`, or the direct JSON payload.
+

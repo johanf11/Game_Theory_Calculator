@@ -2,6 +2,7 @@ import { Component, Suspense, lazy, useEffect, type ErrorInfo, type ReactNode } 
 import { AiSettingsModal } from './components/AiSettingsModal.tsx'
 import { IntakeInterrogator } from './components/IntakeInterrogator.tsx'
 import { TemplateDrawer } from './components/TemplateDrawer.tsx'
+import { isLiveAiConfigured } from './services/aiStrategist.ts'
 import { useWarRoomStore } from './state/useWarRoomStore.ts'
 import { YALE_DRILL_COUNT } from './types/learning.ts'
 import { decodeShareableHash } from './utils/export.ts'
@@ -110,8 +111,10 @@ export function App() {
     }
   }, [loadCustomModel])
 
-  const isLiveAi = aiConfig.mode === 'live' && aiConfig.apiKey.trim().length > 0
+  const isLiveAi = isLiveAiConfigured(aiConfig)
   const completedDrills = Object.keys(learningAttempts).length
+  const liveProviderLabel =
+    aiConfig.provider === 'custom-backend' ? 'Custom API' : aiConfig.provider
 
   return (
     <div
@@ -208,7 +211,7 @@ export function App() {
               type="button"
               onClick={() => setAiSettingsOpen(true)}
               className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-              title="Configure AI Provider or Mock Mode"
+              title="Configure AI Provider, Custom Backend, or Mock Mode"
             >
               <span
                 aria-hidden="true"
@@ -216,7 +219,7 @@ export function App() {
                   isLiveAi ? 'bg-emerald-500' : 'bg-sky-500'
                 }`}
               />
-              <span>{isLiveAi ? `Live · ${aiConfig.provider}` : 'Mock AI'}</span>
+              <span>{isLiveAi ? `Live · ${liveProviderLabel}` : 'Mock AI'}</span>
             </button>
 
             <button
