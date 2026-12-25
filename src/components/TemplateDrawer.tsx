@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CLASSIC_TEMPLATES, EXECUTIVE_SCENARIOS } from '../services/mockScenarios.ts'
+import { useAuthStore } from '../state/useAuthStore.ts'
 import { useWarRoomStore } from '../state/useWarRoomStore.ts'
 import type { GameModel, SavedScenarioRecord } from '../types/strategy.ts'
 
@@ -29,6 +30,8 @@ export function TemplateDrawer() {
   const renameSavedScenario = useWarRoomStore((s) => s.renameSavedScenario)
   const duplicateSavedScenario = useWarRoomStore((s) => s.duplicateSavedScenario)
   const deleteSavedScenario = useWarRoomStore((s) => s.deleteSavedScenario)
+  const authUser = useAuthStore((s) => s.user)
+  const openAuthModal = useAuthStore((s) => s.openAuthModal)
 
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
@@ -311,6 +314,29 @@ export function TemplateDrawer() {
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 {savedScenarios.length} saved
               </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/90 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/60">
+              {authUser ? (
+                <span className="text-emerald-800 dark:text-emerald-300">
+                  Synced to <strong>{authUser.email}</strong>
+                </span>
+              ) : (
+                <>
+                  <span className="text-slate-600 dark:text-slate-400">
+                    Saved in this browser only (Guest Mode)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTemplateDrawerOpen(false)
+                      openAuthModal('signin')
+                    }}
+                    className="shrink-0 font-semibold text-indigo-700 hover:underline dark:text-indigo-300"
+                  >
+                    Sign in to sync
+                  </button>
+                </>
+              )}
             </div>
             {savedScenarios.length === 0 ? (
               <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-3.5 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-950/50 dark:text-slate-400">

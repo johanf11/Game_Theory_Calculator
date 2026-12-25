@@ -29,7 +29,19 @@ const MIME_TYPES = {
 
 function getRuntimeConfigScript() {
   const apiBaseUrl = (process.env.API_BASE_URL || process.env.VITE_API_BASE_URL || '').trim()
-  const payload = apiBaseUrl ? { apiBaseUrl } : {}
+  const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim()
+  const supabasePublishableKey = (
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    ''
+  ).trim()
+
+  const payload = {}
+  if (apiBaseUrl) payload.apiBaseUrl = apiBaseUrl
+  if (supabaseUrl) payload.supabaseUrl = supabaseUrl
+  if (supabasePublishableKey) payload.supabasePublishableKey = supabasePublishableKey
+
   return `window.__APP_CONFIG__ = ${JSON.stringify(payload)};\n`
 }
 

@@ -1,5 +1,7 @@
 export interface AppRuntimeConfig {
   apiBaseUrl?: string
+  supabaseUrl?: string
+  supabasePublishableKey?: string
 }
 
 declare global {
@@ -37,6 +39,12 @@ export function normalizeApiBaseUrl(raw?: string | null): string {
   }
 }
 
+function readViteEnv(key: string): string {
+  const env = (import.meta as ImportMeta & { env?: Record<string, unknown> }).env
+  const val = env?.[key]
+  return typeof val === 'string' ? val.trim() : ''
+}
+
 /**
  * Reads the backend API base URL from runtime-injected config (window.__APP_CONFIG__,
  * served dynamically by server.mjs from API_BASE_URL without rebuilding) first,
@@ -50,7 +58,34 @@ export function getRuntimeApiBaseUrl(): string {
     }
   }
 
-  const env = (import.meta as ImportMeta & { env?: Record<string, unknown> }).env
-  const fromEnv = typeof env?.VITE_API_BASE_URL === 'string' ? env.VITE_API_BASE_URL : ''
-  return normalizeApiBaseUrl(fromEnv)
+  return normalizeApiBaseUrl(readViteEnv('VITE_API_BASE_URL'))
+}
+
+export interface SupabaseRuntimeConfig {
+  url: string
+  publishableKey: string
+}
+
+/**
+ * Reads public Supabase connection config (URL + publishable/anon key) from
+ * runtime-injected window.__APP_CONFIG__ first, falling back to Vite build-time env vars.
+ * Returns null if unconfigured so the app degrades cleanly to guest/localStorage mode.
+ */
+export function getSupabaseRuntimeConfig(): SupabaseRuntimeConfig | null {
+  const rawUrl =
+    (typeof window !== 'undefined' ? window.__APP_CONFIG__?.supabaseUrl : undefined) ||
+    readViteEnv('VITE_SUPABASE_URL')
+  const rawKey =
+    (typeof window !== 'undefined' ? window.__APP_CONFIG__?.supabasePublishableKey : undefined) ||
+    readViteEnv('VITE_SUPABASE_PUBLISHABLE_KEY') ||
+    readViteEnv('VITE_SUPABASE_ANON_KEY')
+
+  const url = normalizeApiBaseUrl(rawUrl)
+  const publishableKey = rawKey.trim()
+
+  if (!url || !publishableKey) {
+    return null
+  }
+
+  return { url, publishableKey }
 }

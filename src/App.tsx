@@ -1,8 +1,10 @@
 import { Component, Suspense, lazy, useEffect, type ErrorInfo, type ReactNode } from 'react'
 import { AiSettingsModal } from './components/AiSettingsModal.tsx'
+import { AuthModal } from './components/AuthModal.tsx'
 import { IntakeInterrogator } from './components/IntakeInterrogator.tsx'
 import { TemplateDrawer } from './components/TemplateDrawer.tsx'
 import { isLiveAiConfigured } from './services/aiStrategist.ts'
+import { useAuthStore } from './state/useAuthStore.ts'
 import { useWarRoomStore } from './state/useWarRoomStore.ts'
 import { YALE_DRILL_COUNT } from './types/learning.ts'
 import { decodeShareableHash } from './utils/export.ts'
@@ -100,6 +102,11 @@ export function App() {
   const setTemplateDrawerOpen = useWarRoomStore((s) => s.setTemplateDrawerOpen)
   const setAiSettingsOpen = useWarRoomStore((s) => s.setAiSettingsOpen)
 
+  const authUser = useAuthStore((s) => s.user)
+  const syncStatus = useAuthStore((s) => s.syncStatus)
+  const initAuth = useAuthStore((s) => s.initAuth)
+  const openAuthModal = useAuthStore((s) => s.openAuthModal)
+
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
   }, [theme])
@@ -109,7 +116,8 @@ export function App() {
     if (shared) {
       loadCustomModel(shared.model, shared.sliderOverrides)
     }
-  }, [loadCustomModel])
+    void initAuth({ hasSharedHashModel: Boolean(shared) })
+  }, [loadCustomModel, initAuth])
 
   const isLiveAi = isLiveAiConfigured(aiConfig)
   const completedDrills = Object.keys(learningAttempts).length
@@ -224,6 +232,39 @@ export function App() {
 
             <button
               type="button"
+              onClick={() => openAuthModal('signin')}
+              className={
+                authUser
+                  ? 'inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-emerald-700/80 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/60'
+                  : 'inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300'
+              }
+              title={
+                authUser
+                  ? `Signed in as ${authUser.email} (${syncStatus})`
+                  : 'Sign in or create an account to save games and learning progress'
+              }
+            >
+              {authUser ? (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 w-2 rounded-full ${
+                      syncStatus === 'error'
+                        ? 'bg-rose-500'
+                        : syncStatus === 'syncing'
+                          ? 'animate-pulse bg-amber-500'
+                          : 'bg-emerald-500'
+                    }`}
+                  />
+                  <span className="max-w-28 truncate">{authUser.displayName}</span>
+                </>
+              ) : (
+                <span>Sign In</span>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={toggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -254,6 +295,7 @@ export function App() {
 
       <TemplateDrawer />
       <AiSettingsModal />
+      <AuthModal />
     </div>
   )
 }

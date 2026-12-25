@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { WorkspaceSnapshot } from '../services/accountSync.ts'
 import {
   DEFAULT_AI_CONFIG,
   generateGameModelFromIntake,
@@ -30,6 +31,7 @@ export type ThemeMode = 'dark' | 'light'
 
 const LEARNING_STORAGE_KEY = 'gtc-learning-attempts-v1'
 const SAVED_SCENARIOS_STORAGE_KEY = 'gtc-saved-scenarios-v1'
+const WORKSPACE_STORAGE_KEY = 'gtc-workspace-v1'
 
 function loadPersistedAttempts(): Record<string, DrillAttempt> {
   try {
@@ -80,6 +82,61 @@ function savePersistedScenarios(records: SavedScenarioRecord[]): void {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return
     window.localStorage.setItem(SAVED_SCENARIOS_STORAGE_KEY, JSON.stringify(records))
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
+function loadPersistedWorkspace(): WorkspaceSnapshot | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null
+    const raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<WorkspaceSnapshot> | null
+    if (!parsed || typeof parsed !== 'object' || !parsed.currentModel) return null
+    if (
+      !Array.isArray(parsed.currentModel.rowStrategies) ||
+      !Array.isArray(parsed.currentModel.colStrategies) ||
+      !Array.isArray(parsed.currentModel.payoffs)
+    ) {
+      return null
+    }
+    return {
+      activeView:
+        parsed.activeView === 'war-room' || parsed.activeView === 'learning'
+          ? parsed.activeView
+          : 'intake',
+      theme: parsed.theme === 'light' ? 'light' : 'dark',
+      rawScenario: typeof parsed.rawScenario === 'string' ? parsed.rawScenario : '',
+      currentModel: cloneGameModel(parsed.currentModel),
+      sliderOverrides:
+        parsed.sliderOverrides && typeof parsed.sliderOverrides === 'object'
+          ? { ...parsed.sliderOverrides }
+          : buildDefaultOverrides(parsed.currentModel),
+      redTeamHistory: Array.isArray(parsed.redTeamHistory) ? parsed.redTeamHistory : [],
+      activeSavedScenarioId:
+        typeof parsed.activeSavedScenarioId === 'string' ? parsed.activeSavedScenarioId : null,
+      updatedAt:
+        typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+    }
+  } catch {
+    return null
+  }
+}
+
+export function savePersistedWorkspace(snapshot: WorkspaceSnapshot): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return
+    window.localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(snapshot))
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
+function clearPersistedWorkspace(): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return
+    window.localStorage.removeItem(WORKSPACE_STORAGE_KEY)
   } catch {
     // Ignore storage quota or private-mode errors
   }
@@ -182,17 +239,29 @@ export interface WarRoomState {
   setAiSettingsOpen: (open: boolean) => void
   updateAiConfig: (partial: Partial<AiConfig>) => void
   clearAiError: () => void
+
+  getWorkspaceSnapshot: () => WorkspaceSnapshot
+  hydrateFromCloud: (payload: {
+    workspace: WorkspaceSnapshot | null
+    savedScenarios: SavedScenarioRecord[]
+    learningAttempts: Record<string, DrillAttempt>
+    preserveCurrentModel?: boolean
+  }) => void
+  resetUserSessionState: () => void
 }
 
-const initialModel = createDefaultGameModel()
-const initialOverrides = buildDefaultOverrides(initialModel)
+const persistedWorkspace = loadPersistedWorkspace()
+const initialModel = persistedWorkspace ? persistedWorkspace.currentModel : createDefaultGameModel()
+const initialOverrides = persistedWorkspace
+  ? { ...buildDefaultOverrides(initialModel), ...persistedWorkspace.sliderOverrides }
+  : buildDefaultOverrides(initialModel)
 const initialDerived = computeDerived(initialModel, initialOverrides)
 
 export const useWarRoomStore = create<WarRoomState>((set, get) => ({
-  activeView: 'intake',
-  theme: 'dark',
+  activeView: persistedWorkspace?.activeView ?? 'intake',
+  theme: persistedWorkspace?.theme ?? 'dark',
 
-  rawScenario: '',
+  rawScenario: persistedWorkspace?.rawScenario ?? '',
   interviewQuestions: [],
   interviewAnswers: {},
   isAskingQuestions: false,
@@ -204,13 +273,13 @@ export const useWarRoomStore = create<WarRoomState>((set, get) => ({
   effectiveModel: initialDerived.effectiveModel,
   solverResult: initialDerived.solverResult,
   syncVersion: 0,
-  redTeamHistory: [],
+  redTeamHistory: persistedWorkspace?.redTeamHistory ?? [],
   isRedTeaming: false,
 
   learningAttempts: loadPersistedAttempts(),
 
   savedScenarios: loadPersistedScenarios(),
-  activeSavedScenarioId: null,
+  activeSavedScenarioId: persistedWorkspace?.activeSavedScenarioId ?? null,
 
   isTemplateDrawerOpen: false,
   isAiSettingsOpen: false,
@@ -840,4 +909,84 @@ export const useWarRoomStore = create<WarRoomState>((set, get) => ({
       aiError: null,
     })),
   clearAiError: () => set({ aiError: null }),
+
+  getWorkspaceSnapshot: () => {
+    const state = get()
+    return {
+      activeView: state.activeView,
+      theme: state.theme,
+      rawScenario: state.rawScenario,
+      currentModel: cloneGameModel(state.model),
+      sliderOverrides: { ...state.sliderOverrides },
+      redTeamHistory: [...state.redTeamHistory],
+      activeSavedScenarioId: state.activeSavedScenarioId,
+      updatedAt: new Date().toISOString(),
+    }
+  },
+
+  hydrateFromCloud: ({ workspace, savedScenarios, learningAttempts, preserveCurrentModel }) =>
+    set((state) => {
+      savePersistedScenarios(savedScenarios)
+      savePersistedAttempts(learningAttempts)
+
+      if (!workspace || preserveCurrentModel) {
+        return {
+          savedScenarios,
+          learningAttempts,
+        }
+      }
+
+      const nextModel = cloneGameModel(workspace.currentModel)
+      const nextOverrides = {
+        ...buildDefaultOverrides(nextModel),
+        ...workspace.sliderOverrides,
+      }
+      const derived = computeDerived(nextModel, nextOverrides)
+
+      const hydratedSnapshot: WorkspaceSnapshot = {
+        ...workspace,
+        currentModel: nextModel,
+        sliderOverrides: nextOverrides,
+      }
+      savePersistedWorkspace(hydratedSnapshot)
+
+      return {
+        activeView: workspace.activeView,
+        theme: workspace.theme,
+        rawScenario: workspace.rawScenario,
+        model: nextModel,
+        sliderOverrides: nextOverrides,
+        effectiveModel: derived.effectiveModel,
+        solverResult: derived.solverResult,
+        syncVersion: state.syncVersion + 1,
+        redTeamHistory: [...workspace.redTeamHistory],
+        activeSavedScenarioId: workspace.activeSavedScenarioId,
+        savedScenarios,
+        learningAttempts,
+      }
+    }),
+
+  resetUserSessionState: () => {
+    const freshModel = createDefaultGameModel()
+    const freshOverrides = buildDefaultOverrides(freshModel)
+    const derived = computeDerived(freshModel, freshOverrides)
+    savePersistedScenarios([])
+    savePersistedAttempts({})
+    clearPersistedWorkspace()
+    set((state) => ({
+      activeView: 'intake',
+      rawScenario: '',
+      interviewQuestions: [],
+      interviewAnswers: {},
+      model: freshModel,
+      sliderOverrides: freshOverrides,
+      effectiveModel: derived.effectiveModel,
+      solverResult: derived.solverResult,
+      syncVersion: state.syncVersion + 1,
+      redTeamHistory: [],
+      activeSavedScenarioId: null,
+      savedScenarios: [],
+      learningAttempts: {},
+    }))
+  },
 }))
