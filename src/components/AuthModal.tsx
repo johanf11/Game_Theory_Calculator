@@ -612,27 +612,38 @@ export function AuthModal() {
                 </button>
               </form>
 
-              <div className="flex items-center justify-between border-t border-slate-200 pt-3 text-xs dark:border-slate-800">
+              <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
                 {tab === 'reset' ? (
-                  <button
-                    type="button"
-                    onClick={() => switchTab('signin')}
-                    className="font-medium text-indigo-700 hover:underline dark:text-indigo-300"
-                  >
-                    ← Back to Sign In
-                  </button>
+                  <div className="flex items-center justify-between gap-4 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => switchTab('signin')}
+                      className="font-medium text-indigo-700 hover:underline dark:text-indigo-300"
+                    >
+                      ← Back to Sign In
+                    </button>
+                    <button
+                      type="button"
+                      onClick={closeAuthModal}
+                      className="shrink-0 font-semibold text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white"
+                    >
+                      Continue as Guest
+                    </button>
+                  </div>
                 ) : (
-                  <span className="text-slate-500 dark:text-slate-400">
-                    Any local guest saves merge automatically on sign-in.
-                  </span>
+                  <>
+                    <button
+                      type="button"
+                      onClick={closeAuthModal}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+                    >
+                      Continue as Guest
+                    </button>
+                    <p className="text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                      Local guest progress syncs automatically when you sign in.
+                    </p>
+                  </>
                 )}
-                <button
-                  type="button"
-                  onClick={closeAuthModal}
-                  className="shrink-0 font-semibold text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white"
-                >
-                  Continue as Guest
-                </button>
               </div>
             </div>
           )}
